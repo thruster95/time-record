@@ -9,6 +9,7 @@ import { CalendarPage } from './features/calendar/CalendarPage';
 const StatsPage = lazy(() => import('./features/stats/StatsPage').then((m) => ({ default: m.StatsPage })));
 import { SettingsPage } from './features/settings/SettingsPage';
 import { useTheme } from './hooks/useTheme';
+import { SyncProvider } from './sync/SyncProvider';
 
 function Content() {
   const { ready } = useStudy();
@@ -33,9 +34,11 @@ export default function App() {
   return (
     <StudyProvider>
       <ConfirmProvider>
-        <RecordEditorProvider>
-          <Content />
-        </RecordEditorProvider>
+        <SyncProvider>
+          <RecordEditorProvider>
+            <Content />
+          </RecordEditorProvider>
+        </SyncProvider>
       </ConfirmProvider>
     </StudyProvider>
   );

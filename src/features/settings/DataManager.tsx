@@ -48,7 +48,7 @@ export function DataManager() {
   const onReset = async () => {
     const ok = await confirm({
       title: '전체 초기화',
-      message: '모든 공부 항목과 기록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.\n먼저 JSON 백업을 받아두는 것을 권장합니다.',
+      message: '모든 공부 항목과 기록이 삭제됩니다. 클라우드에 로그인되어 있다면 클라우드 데이터도 함께 삭제되며, 이 작업은 되돌릴 수 없습니다.\n먼저 JSON 백업을 받아두는 것을 권장합니다.',
       confirmLabel: '모두 삭제',
       danger: true,
     });

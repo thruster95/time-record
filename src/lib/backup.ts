@@ -1,11 +1,15 @@
-import type { AppData, StudyRecord, Subject } from '../types';
+import type { AppData, DeletedMark, StudyRecord, Subject } from '../types';
 import { isValidYmd } from './date';
 import { newId } from './id';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export function serializeBackup(data: AppData): string {
-  return JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
+  return JSON.stringify(
+    { version: 1, subjects: data.subjects, records: data.records, exportedAt: new Date().toISOString() },
+    null,
+    2,
+  );
 }
 
 /**
@@ -41,6 +45,7 @@ export function sanitizeAppData(raw: unknown): AppData {
       name: s.name.trim().slice(0, 40),
       color: typeof s.color === 'string' && HEX.test(s.color) ? s.color : '#16a34a',
       createdAt: typeof s.createdAt === 'string' ? s.createdAt : now,
+      ...(typeof s.updatedAt === 'string' ? { updatedAt: s.updatedAt } : {}),
       ...(Number(s.initialMinutes) > 0 ? { initialMinutes: Math.round(Number(s.initialMinutes)) } : {}),
     });
   }
@@ -64,5 +69,13 @@ export function sanitizeAppData(raw: unknown): AppData {
       updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : now,
     });
   }
-  return { version: 1, subjects, records };
+  const deleted: DeletedMark[] = [];
+  if (Array.isArray(obj.deleted)) {
+    for (const d of obj.deleted as Record<string, unknown>[]) {
+      if (d && typeof d.id === 'string' && (d.kind === 'subject' || d.kind === 'record') && typeof d.at === 'string') {
+        deleted.push({ id: d.id, kind: d.kind, at: d.at });
+      }
+    }
+  }
+  return { version: 1, subjects, records, ...(deleted.length ? { deleted } : {}) };
 }

@@ -3,6 +3,7 @@ import { Segmented } from '../../components/ui/Segmented';
 import type { ThemeMode } from '../../types';
 import { SubjectManager } from './SubjectManager';
 import { DataManager } from './DataManager';
+import { CloudSync } from './CloudSync';
 
 export function SettingsPage({ theme, onThemeChange }: { theme: ThemeMode; onThemeChange: (t: ThemeMode) => void }) {
   return (
@@ -22,6 +23,7 @@ export function SettingsPage({ theme, onThemeChange }: { theme: ThemeMode; onThe
             ]}
           />
         </Card>
+        <CloudSync />
         <SubjectManager />
         <DataManager />
       </div>

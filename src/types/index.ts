@@ -8,6 +8,8 @@ export interface Subject {
   /** 앱 사용 이전에 이미 공부한 누적 시간(분). 없으면 0 */
   initialMinutes?: number;
   createdAt: string; // ISO
+  /** 마지막 수정 시각(ISO). 동기화 충돌 해결에 사용. 없으면 createdAt */
+  updatedAt?: string;
 }
 
 export interface StudyRecord {
@@ -21,10 +23,18 @@ export interface StudyRecord {
   updatedAt: string;
 }
 
+/** 삭제 표식(tombstone). 기기 간 동기화에서 삭제를 전파하기 위해 보관 */
+export interface DeletedMark {
+  id: string;
+  kind: 'subject' | 'record';
+  at: string; // ISO
+}
+
 export interface AppData {
   version: 1;
   subjects: Subject[];
   records: StudyRecord[];
+  deleted?: DeletedMark[];
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system';

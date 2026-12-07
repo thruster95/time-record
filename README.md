@@ -58,3 +58,20 @@ src/
 ## GitHub Pages 배포
 `main` 브랜치에 push하면 `.github/workflows/deploy.yml`이 테스트 → 빌드 → 배포를 자동으로 수행합니다.
 저장소 Settings → Pages → Source를 **GitHub Actions**로 설정해야 합니다. 주소: `https://<사용자명>.github.io/<저장소이름>/`
+
+## 클라우드 동기화 (선택, 무료)
+[Supabase](https://supabase.com) 무료 플랜을 쓰면 같은 계정으로 로그인한 기기끼리 데이터가 자동으로 합쳐집니다. 설정하지 않으면 지금처럼 로컬(브라우저) 전용으로 동작합니다.
+
+1. Supabase에서 New project 생성
+2. **SQL Editor**에 [supabase/schema.sql](supabase/schema.sql) 내용을 붙여 넣고 Run (테이블 + 본인 데이터만 접근하는 보안 정책 생성)
+3. **Project Settings → API**에서 *Project URL*과 *anon public* 키 확인
+4. **Authentication → Providers → Email**에서 `Confirm email`을 끄면 가입 즉시 로그인됩니다(개인용 권장). 켜 둘 경우 **Authentication → URL Configuration**의 *Site URL*을 배포 주소(`https://<사용자명>.github.io/<저장소>/`)로 설정
+5. 로컬 개발: `.env.example`을 `.env.local`로 복사해 값 입력 후 `npm run dev`
+6. GitHub Pages: 저장소 **Settings → Secrets and variables → Actions → Variables**에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 추가 후 다시 배포
+7. 앱의 설정 탭 → 클라우드 동기화에서 회원가입/로그인
+
+동작 방식
+- 항목/기록마다 id와 수정시각을 두고, 같은 항목을 양쪽에서 고쳤다면 **더 나중에 수정한 쪽**이 이깁니다. 삭제도 전파됩니다(삭제 표식 보관).
+- 변경 후 약 1.5초, 앱을 다시 볼 때, 1분 주기로 동기화합니다. 오프라인이면 로컬에 저장해 두었다가 연결되면 올립니다.
+- 처음 로그인하면 이 기기의 기존 데이터가 계정으로 올라갑니다. 설치 직후 기본 데이터뿐인 기기는 비우고 클라우드 데이터를 받습니다.
+- anon 키는 공개되어도 되는 키이며, 데이터 보호는 Row Level Security 정책이 담당합니다. 기기 시계가 크게 어긋나면 "나중에 수정한 쪽" 판단이 틀릴 수 있습니다.
