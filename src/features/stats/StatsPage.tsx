@@ -6,7 +6,7 @@ import { Segmented } from '../../components/ui/Segmented';
 import { inputClass, labelClass } from '../../components/ui/form';
 import { addDays, isValidYmd, startOfYear } from '../../lib/date';
 import {
-  buildSeries, computeStreaks, cumulativeSeries, filterRecords, subjectShares, summarizeRange,
+  buildSeries, computeStreaks, cumulativeSeries, filterRecords, subjectShares, sumMinutes, summarizeRange, totalInitialMinutes,
 } from '../../lib/stats';
 import { formatDuration } from '../../lib/format';
 import type { Granularity } from '../../types';
@@ -73,7 +73,13 @@ export function StatsPage() {
     () => (validRange ? buildSeries(filtered, range.from, range.to, granularity) : []),
     [filtered, range, granularity, validRange],
   );
-  const cumulative = useMemo(() => cumulativeSeries(series), [series]);
+  // 누적 시작값 = 시작 전 누적(선택한 항목 기준) + 조회 시작일 이전의 기록
+  const cumulativeBase = useMemo(() => {
+    const initial = totalInitialMinutes(subjectId ? subjects.filter((s) => s.id === subjectId) : subjects);
+    const before = validRange ? sumMinutes(filtered.filter((r) => r.date < range.from)) : 0;
+    return { initial, total: initial + before };
+  }, [subjects, subjectId, filtered, range.from, validRange]);
+  const cumulative = useMemo(() => cumulativeSeries(series, cumulativeBase.total), [series, cumulativeBase]);
   const summary = useMemo(
     () => summarizeRange(filtered, range.from, range.to, today),
     [filtered, range, today],
@@ -148,7 +154,17 @@ export function StatsPage() {
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <SectionTitle>누적 공부시간 추이</SectionTitle>
-            {inRange.length === 0 ? <EmptyState>선택한 기간에 기록이 없습니다.</EmptyState> : <CumulativeChart data={cumulative} />}
+            {inRange.length === 0 && cumulativeBase.total === 0 ? (
+              <EmptyState>선택한 기간에 기록이 없습니다.</EmptyState>
+            ) : (
+              <>
+                <CumulativeChart data={cumulative} />
+                <p className="mt-2 text-xs text-muted">
+                  조회 시작 시점 누적 {formatDuration(cumulativeBase.total)}
+                  {cumulativeBase.initial > 0 && ` (시작 전 누적 ${formatDuration(cumulativeBase.initial)} 포함)`}에서 이어서 계산합니다.
+                </p>
+              </>
+            )}
           </Card>
           <Card>
             <SectionTitle>항목별 비중</SectionTitle>

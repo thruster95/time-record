@@ -135,3 +135,10 @@ describe('misc', () => {
     expect(() => parseBackup('{"a":1}')).toThrow();
   });
 });
+
+describe('cumulativeSeries base', () => {
+  it('시작값(시작 전 누적 + 기간 이전 기록)에서 이어서 누적', () => {
+    const s = buildSeries([rec('2026-03-01', 30), rec('2026-03-02', 60)], '2026-03-01', '2026-03-03', 'day');
+    expect(cumulativeSeries(s, 500).map((p) => p.cumulative)).toEqual([530, 590, 590]);
+  });
+});

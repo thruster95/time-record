@@ -6,6 +6,7 @@ import { RecordList, SubjectDot } from '../../components/records/RecordList';
 import { Card, EmptyState, PageHeader, SectionTitle } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { PlusIcon } from '../../components/ui/Icons';
+import { TimerCard } from './TimerCard';
 import { periodTotals, subjectShares, totalInitialMinutes } from '../../lib/stats';
 import { formatDuration, formatPercent } from '../../lib/format';
 import { formatKoreanDate } from '../../lib/date';
@@ -46,6 +47,8 @@ export function HomePage() {
         }
       />
       <p className="-mt-3 mb-4 text-sm text-muted">{formatKoreanDate(today)}</p>
+
+      <TimerCard />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="오늘" minutes={totals.today} primary />

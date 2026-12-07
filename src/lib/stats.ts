@@ -152,8 +152,12 @@ export function buildSeries(
   return order.map((k) => points.get(k)!);
 }
 
-export function cumulativeSeries(points: SeriesPoint[]): { key: DateStr; label: string; cumulative: number }[] {
-  let acc = 0;
+/** base: 그래프 시작 시점까지의 누적(시작 전 누적 + 기간 이전 기록) */
+export function cumulativeSeries(
+  points: SeriesPoint[],
+  base = 0,
+): { key: DateStr; label: string; cumulative: number }[] {
+  let acc = base;
   return points.map((p) => ({ key: p.key, label: p.label, cumulative: (acc += p.total) }));
 }
 

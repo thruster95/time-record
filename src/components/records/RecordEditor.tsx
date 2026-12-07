@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { DateStr, StudyRecord } from '../../types';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -7,17 +7,31 @@ import { useStudy } from '../../store/StudyContext';
 import { splitMinutes } from '../../lib/format';
 import { isValidYmd, todayKST } from '../../lib/date';
 
+export interface RecordPrefill {
+  subjectId?: string;
+  minutes?: number;
+  memo?: string;
+}
+
 interface EditorApi {
-  openNew: (date?: DateStr) => void;
+  /** prefill/onSaved: 타이머 종료 시 값을 채워 열고, 저장되면 후처리하기 위해 사용 */
+  openNew: (date?: DateStr, prefill?: RecordPrefill, onSaved?: () => void) => void;
   openEdit: (record: StudyRecord) => void;
 }
 const RecordEditorContext = createContext<EditorApi | null>(null);
 
-type Target = { mode: 'new'; date: DateStr } | { mode: 'edit'; record: StudyRecord };
+type Target =
+  | { mode: 'new'; date: DateStr; seq: number; prefill?: RecordPrefill; onSaved?: () => void }
+  | { mode: 'edit'; record: StudyRecord };
 
 export function RecordEditorProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const openNew = useCallback((date?: DateStr) => setTarget({ mode: 'new', date: date ?? todayKST() }), []);
+  const seq = useRef(0);
+  const openNew = useCallback(
+    (date?: DateStr, prefill?: RecordPrefill, onSaved?: () => void) =>
+      setTarget({ mode: 'new', date: date ?? todayKST(), seq: ++seq.current, prefill, onSaved }),
+    [],
+  );
   const openEdit = useCallback((record: StudyRecord) => setTarget({ mode: 'edit', record }), []);
   const api = useMemo(() => ({ openNew, openEdit }), [openNew, openEdit]);
 
@@ -30,7 +44,7 @@ export function RecordEditorProvider({ children }: { children: ReactNode }) {
         title={target?.mode === 'edit' ? '공부 기록 수정' : '공부시간 추가'}
       >
         {/* key로 열릴 때마다 폼 상태를 초기화 */}
-        {target && <RecordForm key={target.mode === 'edit' ? target.record.id : `new-${target.date}`} target={target} onDone={() => setTarget(null)} />}
+        {target && <RecordForm key={target.mode === 'edit' ? target.record.id : `new-${target.seq}`} target={target} onDone={() => setTarget(null)} />}
       </Modal>
     </RecordEditorContext.Provider>
   );
@@ -45,13 +59,19 @@ export function useRecordEditor(): EditorApi {
 function RecordForm({ target, onDone }: { target: Target; onDone: () => void }) {
   const { subjects, addRecord, updateRecord } = useStudy();
   const editing = target.mode === 'edit' ? target.record : null;
-  const init = editing ? splitMinutes(editing.minutes) : { hours: 0, mins: 0 };
+  const prefill = target.mode === 'new' ? target.prefill : undefined;
+  const initMinutes = editing ? editing.minutes : prefill?.minutes;
+  const init = splitMinutes(initMinutes ?? 0);
+  const hasInit = initMinutes !== undefined;
+  const startSubject = editing?.subjectId ?? prefill?.subjectId;
 
   const [date, setDate] = useState<string>(editing?.date ?? (target as { date: DateStr }).date);
-  const [subjectId, setSubjectId] = useState(editing?.subjectId ?? subjects[0]?.id ?? '');
-  const [hours, setHours] = useState(editing ? String(init.hours) : '');
-  const [mins, setMins] = useState(editing ? String(init.mins) : '');
-  const [memo, setMemo] = useState(editing?.memo ?? '');
+  const [subjectId, setSubjectId] = useState(
+    startSubject && subjects.some((s) => s.id === startSubject) ? startSubject : (subjects[0]?.id ?? ''),
+  );
+  const [hours, setHours] = useState(hasInit ? String(init.hours) : '');
+  const [mins, setMins] = useState(hasInit ? String(init.mins) : '');
+  const [memo, setMemo] = useState(editing?.memo ?? prefill?.memo ?? '');
   const [error, setError] = useState('');
 
   if (subjects.length === 0) {
@@ -77,7 +97,10 @@ function RecordForm({ target, onDone }: { target: Target; onDone: () => void }) 
     if (minutes > 24 * 60) return setError('한 기록은 24시간을 넘을 수 없습니다.');
     const input = { date, subjectId, minutes, memo: memo.trim() };
     if (editing) updateRecord(editing.id, input);
-    else addRecord(input);
+    else {
+      addRecord(input);
+      if (target.mode === 'new') target.onSaved?.();
+    }
     onDone();
   };
 
