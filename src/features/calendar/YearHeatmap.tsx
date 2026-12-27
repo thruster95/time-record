@@ -54,10 +54,10 @@ export function YearHeatmap({ totals, today, selected, onSelect }: Props) {
       </p>
 
       <div className="overflow-x-auto">
-        <div className="mx-auto grid min-w-[320px] max-w-xl grid-cols-[1.25rem_repeat(12,minmax(0,1fr))] gap-[3px] sm:gap-1">
+        <div className="mx-auto grid min-w-[320px] max-w-xl grid-cols-[1.25rem_repeat(12,minmax(0,1fr))] gap-[2px] sm:gap-1">
           <div />
           {MONTHS.map((m) => (
-            <div key={m} className="pb-1 text-center text-[10px] text-muted sm:text-xs">{m}월</div>
+            <div key={m} className="pb-0.5 text-center text-[9px] text-muted sm:pb-1 sm:text-xs">{m}월</div>
           ))}
 
           {DAYS.map((d) => (
@@ -74,7 +74,7 @@ function Row({
 }: Props & { day: number; year: number }) {
   return (
     <>
-      <div className="flex h-4 items-center justify-end pr-1 text-[9px] text-muted sm:h-[18px] sm:text-[10px]">{day}</div>
+      <div className="flex h-2.5 items-center justify-end pr-1 text-[8px] leading-none text-muted sm:h-[18px] sm:text-[10px]">{day}</div>
       {MONTHS.map((m) => {
         // 존재하지 않는 날짜(예: 2월 30일)는 빈 칸
         if (day > daysInMonth(year, m)) return <div key={m} />;
@@ -89,7 +89,7 @@ function Row({
             aria-label={`${formatKoreanDate(date)} ${minutes ? formatDuration(minutes) : '기록 없음'}`}
             title={`${formatKoreanDate(date)}${minutes ? ` · ${formatDuration(minutes)}` : ''}`}
             style={{ background: HEAT_BG[heatLevel(minutes)] }}
-            className={`h-4 rounded-[3px] sm:h-[18px] ${date > today ? 'opacity-50' : ''} ${
+            className={`h-2.5 rounded-[2px] sm:h-[18px] sm:rounded-[3px] ${date > today ? 'opacity-50' : ''} ${
               isSel ? 'ring-2 ring-fg' : date === today ? 'ring-2 ring-accent' : 'hover:ring-2 hover:ring-accent/60'
             }`}
           />
