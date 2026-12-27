@@ -7,18 +7,25 @@ import { Card, EmptyState, PageHeader, SectionTitle } from '../../components/ui/
 import { Button, IconButton } from '../../components/ui/Button';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../../components/ui/Icons';
 import { addDays, addMonths, endOfMonth, formatKoreanDate, parseYmd, startOfMonth, startOfWeek, WEEKDAY_LABELS, weekdayMon0 } from '../../lib/date';
-import { dailyTotals, heatLevel, sumRange } from '../../lib/stats';
+import { dailyTotals, filterRecords, heatLevel, sumRange } from '../../lib/stats';
 import { formatCompact, formatDuration } from '../../lib/format';
 import { HEAT_BG } from './heat';
 import { YearHeatmap } from './YearHeatmap';
+import { SubjectFilter } from './SubjectFilter';
 
 
 export function CalendarPage() {
-  const { records } = useStudy();
+  const { records: allRecords, subjects, subjectMap } = useStudy();
   const today = useToday();
   const { openNew } = useRecordEditor();
   const [month, setMonth] = useState(() => startOfMonth(today));
   const [selected, setSelected] = useState(today);
+  const [subjectPick, setSubjectPick] = useState('');
+
+  // 선택한 항목이 삭제되면 전체로 되돌린다. 이하 모든 집계는 필터된 기록만 사용한다.
+  const subjectId = subjects.some((s) => s.id === subjectPick) ? subjectPick : '';
+  const subjectName = subjectId ? subjectMap.get(subjectId)?.name : undefined;
+  const records = useMemo(() => filterRecords(allRecords, { subjectId: subjectId || null }), [allRecords, subjectId]);
 
   const totals = useMemo(() => dailyTotals(records), [records]);
   const monthEnd = endOfMonth(month);
@@ -40,6 +47,7 @@ export function CalendarPage() {
   return (
     <div>
       <PageHeader title="달력" />
+      <SubjectFilter subjects={subjects} value={subjectId} onChange={setSubjectPick} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           <div className="mb-4 flex items-center justify-between">
@@ -49,7 +57,7 @@ export function CalendarPage() {
               <IconButton label="다음 달" onClick={() => go(1)}><ChevronRightIcon /></IconButton>
             </div>
             <div className="flex items-center gap-3">
-              <span className="tabular hidden text-sm text-muted sm:inline">월 합계 {formatDuration(monthTotal)}</span>
+              <span className="tabular hidden text-sm text-muted sm:inline">{subjectName ? `${subjectName} ` : ''}월 합계 {formatDuration(monthTotal)}</span>
               <Button size="sm" onClick={() => { setMonth(startOfMonth(today)); setSelected(today); }}>오늘</Button>
             </div>
           </div>
@@ -98,7 +106,7 @@ export function CalendarPage() {
         <Card className="self-start">
           <SectionTitle
             action={
-              <Button size="sm" variant="primary" onClick={() => openNew(selected)}>
+              <Button size="sm" variant="primary" onClick={() => openNew(selected, subjectId ? { subjectId } : undefined)}>
                 <PlusIcon width={14} height={14} /> 추가
               </Button>
             }
@@ -106,11 +114,11 @@ export function CalendarPage() {
             {formatKoreanDate(selected)}
           </SectionTitle>
           {dayRecords.length === 0 ? (
-            <EmptyState>이 날의 기록이 없습니다.</EmptyState>
+            <EmptyState>{subjectName ? `이 날의 ${subjectName} 기록이 없습니다.` : '이 날의 기록이 없습니다.'}</EmptyState>
           ) : (
             <>
               <p className="tabular mb-1 text-sm text-muted">
-                총 <span className="font-semibold text-accent">{formatDuration(totals.get(selected) ?? 0)}</span>
+                {subjectName ? `${subjectName} ` : ''}총 <span className="font-semibold text-accent">{formatDuration(totals.get(selected) ?? 0)}</span>
               </p>
               <RecordList records={dayRecords} />
             </>
@@ -122,6 +130,7 @@ export function CalendarPage() {
         totals={totals}
         today={today}
         selected={selected}
+        label={subjectName}
         onSelect={(date) => { setSelected(date); setMonth(startOfMonth(date)); }}
       />
     </div>

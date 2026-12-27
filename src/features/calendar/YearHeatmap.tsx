@@ -17,10 +17,12 @@ interface Props {
   today: DateStr;
   selected: DateStr;
   onSelect: (date: DateStr) => void;
+  /** 필터 중인 항목 이름(제목에 표시) */
+  label?: string;
 }
 
 /** 열 = 1~12월, 행 = 1~31일. 해당 연도에 공부한 날을 한눈에 보여 준다. */
-export function YearHeatmap({ totals, today, selected, onSelect }: Props) {
+export function YearHeatmap({ totals, today, selected, onSelect, label }: Props) {
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
 
   const summary = useMemo(() => {
@@ -47,7 +49,7 @@ export function YearHeatmap({ totals, today, selected, onSelect }: Props) {
           </div>
         }
       >
-        {year}년 공부한 날
+        {year}년 {label ? `${label} ` : ''}공부한 날
       </SectionTitle>
       <p className="tabular mb-3 text-sm text-muted">
         <span className="font-semibold text-accent">{summary.days}일</span> · {formatDuration(summary.minutes)}
