@@ -9,8 +9,9 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../../components/ui
 import { addDays, addMonths, endOfMonth, formatKoreanDate, parseYmd, startOfMonth, startOfWeek, WEEKDAY_LABELS, weekdayMon0 } from '../../lib/date';
 import { dailyTotals, heatLevel, sumRange } from '../../lib/stats';
 import { formatCompact, formatDuration } from '../../lib/format';
+import { HEAT_BG } from './heat';
+import { YearHeatmap } from './YearHeatmap';
 
-const HEAT_BG = ['var(--heat-0)', 'var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'];
 
 export function CalendarPage() {
   const { records } = useStudy();
@@ -116,6 +117,13 @@ export function CalendarPage() {
           )}
         </Card>
       </div>
+
+      <YearHeatmap
+        totals={totals}
+        today={today}
+        selected={selected}
+        onSelect={(date) => { setSelected(date); setMonth(startOfMonth(date)); }}
+      />
     </div>
   );
 }
