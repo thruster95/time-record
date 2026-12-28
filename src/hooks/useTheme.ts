@@ -5,7 +5,7 @@ import { settingsRepository } from '../storage/localStorageRepository';
 function applyTheme(mode: ThemeMode) {
   const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#191919' : '#16a34a');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#191919' : '#f4eee1');
 }
 
 export function useTheme() {

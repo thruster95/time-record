@@ -3,21 +3,21 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #fbfbfa;
-  --surface: #ffffff;
-  --surface-2: #f4f4f2;
-  --line: #e7e7e3;
-  --fg: #2b2b28;
-  --muted: #7a7a73;
-  --accent: #16a34a;
+  --bg: #f4eee1;
+  --surface: #fbf8f1;
+  --surface-2: #ece4d2;
+  --line: #ded4bf;
+  --fg: #38332a;
+  --muted: #746c5c;
+  --accent: #178a43;
   --accent-fg: #ffffff;
-  --accent-soft: #e8f6ed;
-  --danger: #dc2626;
-  --heat-0: #f1f1ee;
-  --heat-1: #cdeed8;
-  --heat-2: #96dcae;
-  --heat-3: #4fbf7a;
-  --heat-4: #16a34a;
+  --accent-soft: #e2edd8;
+  --danger: #c93a2f;
+  --heat-0: #e8dfcb;
+  --heat-1: #c9e6bf;
+  --heat-2: #93d0a0;
+  --heat-3: #4fb577;
+  --heat-4: #178a43;
 }
 .dark {
   --bg: #191919;
