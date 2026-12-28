@@ -31,15 +31,18 @@ export function RecordList({ records, showDate = false }: { records: StudyRecord
       {records.map((r) => {
         const subject = subjectMap.get(r.subjectId);
         return (
-          <li key={r.id} className="flex items-start gap-3 py-3">
-            <div className="mt-1.5"><SubjectDot color={subject?.color ?? '#999'} /></div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-sm font-medium">{subject?.name ?? '(삭제된 항목)'}</span>
-                <span className="tabular text-sm text-accent">{formatDuration(r.minutes)}</span>
-                {showDate && <span className="text-xs text-muted">{formatKoreanDate(r.date)}</span>}
+          <li key={r.id} className="flex items-start gap-2 py-2.5">
+            {/* 점·이름·시간을 한 줄에 두고 아이콘 버튼 높이(32px)에 맞춰 세로 중앙 정렬 */}
+            <div className="flex min-h-8 min-w-0 flex-1 flex-col justify-center">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <SubjectDot color={subject?.color ?? '#999'} />
+                <span className="text-sm font-medium leading-5">{subject?.name ?? '(삭제된 항목)'}</span>
+                <span className="tabular text-sm leading-5 text-accent">{formatDuration(r.minutes)}</span>
+                {showDate && <span className="text-xs leading-5 text-muted">{formatKoreanDate(r.date)}</span>}
               </div>
-              {r.memo && <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-muted">{r.memo}</p>}
+              {r.memo && (
+                <p className="mt-0.5 whitespace-pre-wrap break-words pl-[18px] text-sm text-muted">{r.memo}</p>
+              )}
             </div>
             <div className="flex shrink-0">
               <IconButton label="수정" onClick={() => openEdit(r)}><EditIcon width={16} height={16} /></IconButton>
