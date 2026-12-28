@@ -7,7 +7,7 @@ export function AppShell({
   return (
     <div className="min-h-dvh md:flex">
       {/* 데스크톱 사이드바 */}
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-bg px-3 py-5 md:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-sm font-bold text-accent-fg">S</span>
           <span className="text-base font-bold tracking-tight">Study Log</span>
