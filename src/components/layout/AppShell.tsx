@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 import { TABS, type TabId } from './nav';
+import { syncConfigured } from '../../sync/supabaseClient';
+
+// 함께 탭은 클라우드가 설정된 경우에만 보인다.
+const VISIBLE_TABS = TABS.filter((t) => t.id !== 'share' || syncConfigured);
 
 export function AppShell({
   tab, onTabChange, children,
@@ -13,7 +17,7 @@ export function AppShell({
           <span className="text-base font-bold tracking-tight">Study Log</span>
         </div>
         <nav className="flex flex-col gap-1" aria-label="주 메뉴">
-          {TABS.map(({ id, label, Icon }) => (
+          {VISIBLE_TABS.map(({ id, label, Icon }) => (
             <button
               key={id}
               onClick={() => onTabChange(id)}
@@ -33,9 +37,10 @@ export function AppShell({
       {/* 모바일 하단 내비게이션 */}
       <nav
         aria-label="주 메뉴"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        style={{ gridTemplateColumns: `repeat(${VISIBLE_TABS.length}, minmax(0, 1fr))` }}
+        className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {TABS.map(({ id, label, Icon }) => (
+        {VISIBLE_TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
             onClick={() => onTabChange(id)}

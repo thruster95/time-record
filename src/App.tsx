@@ -8,6 +8,7 @@ import { HomePage } from './features/home/HomePage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 const StatsPage = lazy(() => import('./features/stats/StatsPage').then((m) => ({ default: m.StatsPage })));
 import { SettingsPage } from './features/settings/SettingsPage';
+import { SharePage } from './features/share/SharePage';
 import { useTheme } from './hooks/useTheme';
 import { SyncProvider } from './sync/SyncProvider';
 
@@ -25,6 +26,7 @@ function Content() {
           <StatsPage />
         </Suspense>
       )}
+      {tab === 'share' && <SharePage />}
       {tab === 'settings' && <SettingsPage theme={themeApi.theme} onThemeChange={themeApi.setTheme} />}
     </AppShell>
   );

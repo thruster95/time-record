@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useSync } from '../../sync/SyncProvider';
 import { Card, SectionTitle } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -11,6 +11,56 @@ const STATUS_TEXT = {
   syncing: '동기화 중…',
   error: '동기화 실패',
 } as const;
+
+function ShareSettings() {
+  const sync = useSync();
+  const [nickname, setNickname] = useState(sync.profile?.nickname ?? '');
+  const [msg, setMsg] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const enabled = sync.profile?.shareEnabled ?? false;
+
+  // 프로필이 늦게 도착하면 닉네임 칸을 채운다.
+  useEffect(() => {
+    if (sync.profile?.nickname) setNickname((cur) => cur || sync.profile!.nickname);
+  }, [sync.profile?.nickname]);
+
+  const apply = async (next: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    const err = await sync.saveProfile(nickname, next);
+    setBusy(false);
+    setMsg(err ? { type: 'error', text: err } : { type: 'ok', text: next ? '공유를 켰습니다. 함께 탭에서 확인하세요.' : '공유를 껐습니다. 올려 둔 일별 기록도 삭제했습니다.' });
+  };
+
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <h3 className="text-sm font-semibold">공부시간 공유</h3>
+      <p className="mt-1 text-xs text-muted">
+        켜면 다른 가입자가 <b>함께</b> 탭에서 내 <b>일별 총 공부시간</b>을 볼 수 있습니다. 항목 이름과 메모는 공유되지 않습니다. 끄면 올려 둔 데이터가 삭제됩니다.
+      </p>
+      <div className="mt-3 flex max-w-sm items-end gap-2">
+        <div className="flex-1">
+          <label className={labelClass} htmlFor="cs-nick">닉네임 (1~20자)</label>
+          <input id="cs-nick" className={inputClass} maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="다른 사람에게 보이는 이름" />
+        </div>
+        {enabled ? (
+          <>
+            <Button disabled={busy} onClick={() => apply(true)}>이름 저장</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => apply(false)}>공유 끄기</Button>
+          </>
+        ) : (
+          <Button variant="primary" disabled={busy || !nickname.trim()} onClick={() => apply(true)}>공유 켜기</Button>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-muted">현재: {enabled ? '공유 중' : '공유 안 함'}</p>
+      {(msg || sync.shareError) && (
+        <p role="status" className={`mt-2 text-sm ${msg?.type === 'ok' && !sync.shareError ? 'text-accent' : 'text-danger'}`}>
+          {sync.shareError ?? msg?.text}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function CloudSync() {
   const sync = useSync();
@@ -71,6 +121,7 @@ export function CloudSync() {
           <Button onClick={sync.syncNow} disabled={sync.status === 'syncing'}>지금 동기화</Button>
           <Button variant="ghost" onClick={() => void sync.signOut()}>로그아웃</Button>
         </div>
+        <ShareSettings />
       </Card>
     );
   }

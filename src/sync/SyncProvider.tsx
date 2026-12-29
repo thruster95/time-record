@@ -2,8 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppData } from '../types';
 import { useStudy } from '../store/StudyContext';
 import { isPristine, itemsToPush, mergeIntoData } from '../lib/sync';
+import { diffDaily } from '../lib/share';
+import { dailyTotals, totalInitialMinutes } from '../lib/stats';
 import { getClient, syncConfigured } from './supabaseClient';
 import { fetchAllItems, pushItems } from './remote';
+import {
+  deleteAllOwnDaily, fetchOwnDaily, fetchOwnProfile, isMissingShareSetup, pushDailyDiff, saveOwnProfile, type Profile,
+} from './sharing';
 
 const LAST_USER_KEY = 'studylog.sync.user';
 const EMPTY: AppData = { version: 1, subjects: [], records: [] };
@@ -14,6 +19,12 @@ interface SyncContextValue {
   configured: boolean;
   status: SyncStatus;
   email: string | null;
+  userId: string | null;
+  /** 공유(함께 탭) 설정. 아직 설정한 적 없으면 null */
+  profile: Profile | null;
+  /** 공유 기능 오류(예: SQL 미실행). 기본 동기화와 별개 */
+  shareError: string | null;
+  saveProfile: (nickname: string, enabled: boolean) => Promise<string | null>;
   lastSyncedAt: Date | null;
   error: string | null;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -41,6 +52,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SyncStatus>(syncConfigured ? 'signedOut' : 'disabled');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const lastShareSig = useRef<string | null>(null);
 
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -70,6 +84,33 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /** 내 일별 공부시간을 공유 테이블에 맞춘다(공유를 켠 경우만). 실패해도 기본 동기화에는 영향 없음. */
+  const syncShared = useCallback(async (client: Awaited<ReturnType<typeof getClient>>, userId: string, data: AppData) => {
+    try {
+      const own = await fetchOwnProfile(client, userId);
+      setProfile(own);
+      setShareError(null);
+      if (!own?.shareEnabled) {
+        lastShareSig.current = null;
+        return;
+      }
+      const local = dailyTotals(data.records);
+      const initial = totalInitialMinutes(data.subjects);
+      const sig = `${initial}|${[...local].sort().join(';')}`;
+      if (sig === lastShareSig.current) return;
+      const diff = diffDaily(local, await fetchOwnDaily(client, userId));
+      await pushDailyDiff(client, userId, diff.upserts, diff.deletes);
+      if (own.initialMinutes !== initial) {
+        const next = { ...own, initialMinutes: initial };
+        await saveOwnProfile(client, next);
+        setProfile(next);
+      }
+      lastShareSig.current = sig;
+    } catch (e) {
+      setShareError(isMissingShareSetup(e) ? '공유 기능용 테이블이 없습니다. README의 "공부시간 공유" 설정(supabase/share.sql)을 실행해 주세요.' : friendly((e as Error)?.message ?? String(e)));
+    }
+  }, []);
+
   const runSync = useCallback(async () => {
     const u = userRef.current;
     if (!u) return;
@@ -95,6 +136,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (push.length) await pushItems(client, u.id, push);
 
       localStorage.setItem(LAST_USER_KEY, u.id);
+      await syncShared(client, u.id, merged);
       setLastSyncedAt(new Date());
       setError(null);
       setStatus('idle');
@@ -109,7 +151,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         void runSync();
       }
     }
-  }, [applySync]);
+  }, [applySync, syncShared]);
 
   // 로그인 직후 즉시 동기화, 로그아웃 시 상태 초기화
   useEffect(() => {
@@ -118,6 +160,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     else {
       setStatus('signedOut');
       setError(null);
+      setProfile(null);
+      setShareError(null);
+      lastShareSig.current = null;
     }
   }, [user?.id, authChecked, ready, runSync]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -155,6 +200,34 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return { needsConfirm: !res.session };
   }, []);
 
+  const saveProfile = useCallback(async (nickname: string, enabled: boolean) => {
+    const u = userRef.current;
+    if (!u) return '로그인이 필요합니다.';
+    const name = nickname.trim();
+    if (enabled && (name.length < 1 || name.length > 20)) return '닉네임은 1~20자로 입력해 주세요.';
+    try {
+      const client = await getClient();
+      const next: Profile = {
+        userId: u.id,
+        nickname: name || profile?.nickname || '익명',
+        shareEnabled: enabled,
+        initialMinutes: totalInitialMinutes(dataRef.current.subjects),
+      };
+      await saveOwnProfile(client, next);
+      // 공유를 끄면 올려 둔 일별 데이터를 즉시 삭제한다.
+      if (!enabled) await deleteAllOwnDaily(client, u.id);
+      lastShareSig.current = null;
+      setProfile(next);
+      setShareError(null);
+      void runSync();
+      return null;
+    } catch (e) {
+      return isMissingShareSetup(e)
+        ? '공유 기능용 테이블이 없습니다. README의 "공부시간 공유" 설정(supabase/share.sql)을 먼저 실행해 주세요.'
+        : friendly((e as Error)?.message ?? String(e));
+    }
+  }, [profile, runSync]);
+
   const signOut = useCallback(async () => {
     const client = await getClient();
     await client.auth.signOut();
@@ -165,6 +238,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       configured: syncConfigured,
       status,
       email: user?.email ?? null,
+      userId: user?.id ?? null,
+      profile,
+      shareError,
+      saveProfile,
       lastSyncedAt,
       error,
       signIn,
@@ -172,7 +249,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       signOut,
       syncNow: () => void runSync(),
     }),
-    [status, user, lastSyncedAt, error, signIn, signUp, signOut, runSync],
+    [status, user, lastSyncedAt, error, profile, shareError, saveProfile, signIn, signUp, signOut, runSync],
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

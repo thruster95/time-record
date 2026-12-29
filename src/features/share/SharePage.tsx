@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSync } from '../../sync/SyncProvider';
+import { getClient } from '../../sync/supabaseClient';
+import { fetchMembers, isMissingShareSetup, type Member } from '../../sync/sharing';
+import { useToday } from '../../hooks/useToday';
+import { summarizeDaily, type MemberSummary } from '../../lib/share';
+import { formatDuration } from '../../lib/format';
+import { Card, EmptyState, PageHeader } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+
+interface Row {
+  member: Member;
+  summary: MemberSummary;
+}
+
+export function SharePage() {
+  const sync = useSync();
+  const today = useToday();
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!sync.userId) return;
+    setLoading(true);
+    try {
+      const client = await getClient();
+      setMembers(await fetchMembers(client));
+      setError(null);
+    } catch (e) {
+      setError(
+        isMissingShareSetup(e)
+          ? '공유 기능용 테이블이 없습니다. README의 "공부시간 공유" 설정(supabase/share.sql)을 먼저 실행해 주세요.'
+          : ((e as Error)?.message ?? '불러오지 못했습니다.'),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [sync.userId]);
+
+  // 열 때, 그리고 보이는 동안 1분마다 새로 불러온다. 내 공유 설정이 바뀌면 다시 불러온다.
+  useEffect(() => {
+    void load();
+    const id = setInterval(() => document.visibilityState === 'visible' && void load(), 60_000);
+    return () => clearInterval(id);
+  }, [load, sync.profile?.shareEnabled, sync.lastSyncedAt]);
+
+  const rows: Row[] = useMemo(
+    () =>
+      (members ?? [])
+        .map((member) => ({ member, summary: summarizeDaily(member.rows, member.profile.initialMinutes, today) }))
+        .sort((a, b) => b.summary.week - a.summary.week || b.summary.total - a.summary.total),
+    [members, today],
+  );
+  const maxWeek = Math.max(1, ...rows.map((r) => r.summary.week));
+
+  if (!sync.userId) {
+    return (
+      <div>
+        <PageHeader title="함께" />
+        <EmptyState>설정 탭에서 클라우드에 로그인하면 함께 공부하는 사람들의 기록을 볼 수 있습니다.</EmptyState>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="함께"
+        action={<Button size="sm" onClick={() => void load()} disabled={loading}>{loading ? '불러오는 중…' : '새로고침'}</Button>}
+      />
+
+      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+
+      {!sync.profile?.shareEnabled && (
+        <Card className="mb-4 bg-accent-soft">
+          <p className="text-sm">
+            내 기록은 아직 공유되지 않습니다. <b>설정 → 클라우드 동기화 → 공부시간 공유</b>에서 닉네임을 정하고 켜면 다른 사람에게 보입니다.
+          </p>
+        </Card>
+      )}
+
+      {members && rows.length === 0 && !error && <EmptyState>공유 중인 사람이 아직 없습니다.</EmptyState>}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {rows.map(({ member, summary }, i) => (
+          <MemberCard
+            key={member.profile.userId}
+            rank={i + 1}
+            name={member.profile.nickname}
+            isMe={member.profile.userId === sync.userId}
+            summary={summary}
+            weekRatio={summary.week / maxWeek}
+          />
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-muted">순위는 이번 주(월~일) 공부시간 기준입니다. 일별 총 시간만 공유되며 항목·메모는 공유되지 않습니다.</p>
+    </div>
+  );
+}
+
+function Stat({ label, minutes }: { label: string; minutes: number }) {
+  return (
+    <div>
+      <p className="text-[11px] text-muted">{label}</p>
+      <p className="tabular text-sm font-semibold">{formatDuration(minutes)}</p>
+    </div>
+  );
+}
+
+function MemberCard({
+  rank, name, isMe, summary, weekRatio,
+}: { rank: number; name: string; isMe: boolean; summary: MemberSummary; weekRatio: number }) {
+  const maxRecent = Math.max(1, ...summary.recent);
+  return (
+    <Card>
+      <div className="flex items-center gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
+          {rank}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+            <span className="truncate">{name}</span>
+            {isMe && <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-fg">나</span>}
+          </p>
+          <p className="tabular text-xs text-muted">
+            연속 {summary.streak.current}일 · 공부한 날 {summary.studyDays}일
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3">
+        <div className="mb-1 flex justify-between text-xs text-muted">
+          <span>이번 주</span>
+          <span className="tabular font-medium text-fg">{formatDuration(summary.week)}</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${weekRatio * 100}%` }} />
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        <Stat label="오늘" minutes={summary.today} />
+        <Stat label="이번 달" minutes={summary.month} />
+        <Stat label="전체 누적" minutes={summary.total} />
+      </div>
+
+      <div className="mt-4" aria-label="최근 14일">
+        <div className="flex h-10 items-end gap-[3px]">
+          {summary.recent.map((m, idx) => (
+            <div
+              key={idx}
+              title={formatDuration(m)}
+              className="flex-1 rounded-sm bg-accent"
+              style={{ height: `${m > 0 ? Math.max(12, (m / maxRecent) * 100) : 6}%`, opacity: m > 0 ? 1 : 0.2 }}
+            />
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-muted">최근 14일</p>
+      </div>
+    </Card>
+  );
+}
