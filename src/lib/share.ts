@@ -1,25 +1,50 @@
-import type { DateStr } from '../types';
+import type { DateStr, StudyRecord } from '../types';
 import { endOfWeek, startOfMonth, startOfWeek, startOfYear, addDays, endOfMonth, endOfYear } from './date';
 import { computeStreaks, type Streaks } from './stats';
 
-/** 공유용 일별 행 */
+/** 공유용 일별·항목별 행 */
 export interface DailyRow {
   date: DateStr;
+  subjectId: string;
   minutes: number;
 }
 
-/** 로컬 일별 합계와 원격 행을 비교해 올릴 것/지울 것을 계산 */
-export function diffDaily(
-  local: Map<DateStr, number>,
-  remote: Map<DateStr, number>,
-): { upserts: DailyRow[]; deletes: DateStr[] } {
-  const upserts: DailyRow[] = [];
-  for (const [date, minutes] of local) {
-    if (minutes > 0 && remote.get(date) !== minutes) upserts.push({ date, minutes });
+/** 공유용 공부 항목 */
+export interface SharedSubject {
+  id: string;
+  name: string;
+  color: string;
+  initialMinutes: number;
+}
+
+export const dailyKey = (date: DateStr, subjectId: string) => `${date}|${subjectId}`;
+
+/** 기록을 (날짜, 항목)별 합계로 */
+export function dailyBySubject(records: StudyRecord[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const r of records) {
+    const k = dailyKey(r.date, r.subjectId);
+    map.set(k, (map.get(k) ?? 0) + r.minutes);
   }
-  const deletes: DateStr[] = [];
-  for (const date of remote.keys()) {
-    if ((local.get(date) ?? 0) <= 0) deletes.push(date);
+  return map;
+}
+
+/** 로컬 합계와 원격 행을 비교해 올릴 것/지울 것을 계산 (키: 날짜|항목) */
+export function diffDaily(
+  local: Map<string, number>,
+  remote: Map<string, number>,
+): { upserts: DailyRow[]; deletes: { date: DateStr; subjectId: string }[] } {
+  const split = (k: string) => {
+    const i = k.indexOf('|');
+    return { date: k.slice(0, i), subjectId: k.slice(i + 1) };
+  };
+  const upserts: DailyRow[] = [];
+  for (const [k, minutes] of local) {
+    if (minutes > 0 && remote.get(k) !== minutes) upserts.push({ ...split(k), minutes });
+  }
+  const deletes: { date: DateStr; subjectId: string }[] = [];
+  for (const k of remote.keys()) {
+    if ((local.get(k) ?? 0) <= 0) deletes.push(split(k));
   }
   return { upserts, deletes };
 }
@@ -37,18 +62,31 @@ export interface MemberSummary {
   recent: number[];
 }
 
-export function summarizeDaily(rows: DailyRow[], initialMinutes: number, today: DateStr): MemberSummary {
+/** 항목 이름 필터('' = 전체)를 적용해 요약. 같은 이름의 항목은 합친다. */
+export function summarizeDaily(
+  rows: DailyRow[],
+  subjects: SharedSubject[],
+  today: DateStr,
+  subjectName = '',
+): MemberSummary {
+  const ids = new Set(subjects.filter((s) => !subjectName || s.name === subjectName).map((s) => s.id));
+  const initial = subjects.filter((s) => ids.has(s.id)).reduce((a, s) => a + s.initialMinutes, 0);
+  const byDate = new Map<DateStr, number>();
+  for (const r of rows) {
+    if (subjectName && !ids.has(r.subjectId)) continue;
+    byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.minutes);
+  }
+  const days = [...byDate].filter(([, m]) => m > 0);
   const sum = (from: DateStr, to: DateStr) =>
-    rows.reduce((a, r) => (r.date >= from && r.date <= to ? a + r.minutes : a), 0);
-  const byDate = new Map(rows.map((r) => [r.date, r.minutes]));
+    days.reduce((a, [d, m]) => (d >= from && d <= to ? a + m : a), 0);
   return {
     today: sum(today, today),
     week: sum(startOfWeek(today), endOfWeek(today)),
     month: sum(startOfMonth(today), endOfMonth(today)),
     year: sum(startOfYear(today), endOfYear(today)),
-    total: initialMinutes + rows.reduce((a, r) => a + r.minutes, 0),
-    studyDays: rows.filter((r) => r.minutes > 0).length,
-    streak: computeStreaks(rows.filter((r) => r.minutes > 0).map((r) => r.date), today),
+    total: initial + days.reduce((a, [, m]) => a + m, 0),
+    studyDays: days.length,
+    streak: computeStreaks(days.map(([d]) => d), today),
     recent: Array.from({ length: 14 }, (_, i) => byDate.get(addDays(today, i - 13)) ?? 0),
   };
 }

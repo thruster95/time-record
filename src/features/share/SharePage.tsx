@@ -19,6 +19,7 @@ export function SharePage() {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [subject, setSubject] = useState('');
 
   const load = useCallback(async () => {
     if (!sync.userId) return;
@@ -45,12 +46,21 @@ export function SharePage() {
     return () => clearInterval(id);
   }, [load, sync.profile?.shareEnabled, sync.lastSyncedAt]);
 
+  // 사람마다 항목 id가 다르므로 이름이 같은 항목을 하나의 칩으로 묶는다. (이름 → 색)
+  const subjectChips = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of members ?? []) for (const s of m.subjects) if (!map.has(s.name)) map.set(s.name, s.color);
+    return [...map].sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+  }, [members]);
+  // 선택한 항목이 사라지면 전체로 되돌린다.
+  const activeSubject = subjectChips.some(([n]) => n === subject) ? subject : '';
+
   const rows: Row[] = useMemo(
     () =>
       (members ?? [])
-        .map((member) => ({ member, summary: summarizeDaily(member.rows, member.profile.initialMinutes, today) }))
+        .map((member) => ({ member, summary: summarizeDaily(member.rows, member.subjects, today, activeSubject) }))
         .sort((a, b) => b.summary.week - a.summary.week || b.summary.total - a.summary.total),
-    [members, today],
+    [members, today, activeSubject],
   );
   const maxWeek = Math.max(1, ...rows.map((r) => r.summary.week));
 
@@ -80,6 +90,28 @@ export function SharePage() {
         </Card>
       )}
 
+      {subjectChips.length > 0 && (
+        <div role="group" aria-label="공부 항목 보기" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+          {[['', ''] as const, ...subjectChips].map(([name, color]) => {
+            const active = activeSubject === name;
+            return (
+              <button
+                key={name || '__all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSubject(name)}
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors ${
+                  active ? 'border-transparent bg-accent text-accent-fg' : 'border-line bg-surface text-muted hover:text-fg'
+                }`}
+              >
+                {name && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/60" style={{ background: color }} />}
+                {name || '전체'}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {members && rows.length === 0 && !error && <EmptyState>공유 중인 사람이 아직 없습니다.</EmptyState>}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -94,7 +126,7 @@ export function SharePage() {
           />
         ))}
       </div>
-      <p className="mt-4 text-xs text-muted">순위는 이번 주(월~일) 공부시간 기준입니다. 일별 총 시간만 공유되며 항목·메모는 공유되지 않습니다.</p>
+      <p className="mt-4 text-xs text-muted">순위는 이번 주(월~일) 공부시간 기준이며, 항목을 고르면 그 항목만 집계합니다. 항목 이름·색과 일별 시간만 공유되고 메모는 공유되지 않습니다.</p>
     </div>
   );
 }

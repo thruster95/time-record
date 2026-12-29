@@ -2,12 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppData } from '../types';
 import { useStudy } from '../store/StudyContext';
 import { isPristine, itemsToPush, mergeIntoData } from '../lib/sync';
-import { diffDaily } from '../lib/share';
-import { dailyTotals, totalInitialMinutes } from '../lib/stats';
+import { dailyBySubject, diffDaily } from '../lib/share';
+import { totalInitialMinutes } from '../lib/stats';
 import { getClient, syncConfigured } from './supabaseClient';
 import { fetchAllItems, pushItems } from './remote';
 import {
-  deleteAllOwnDaily, fetchOwnDaily, fetchOwnProfile, isMissingShareSetup, pushDailyDiff, saveOwnProfile, type Profile,
+  deleteAllOwnDaily, fetchOwnDaily, fetchOwnProfile, isMissingShareSetup, pushDailyDiff, saveOwnProfile, syncOwnSubjects, type Profile,
 } from './sharing';
 
 const LAST_USER_KEY = 'studylog.sync.user';
@@ -94,10 +94,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         lastShareSig.current = null;
         return;
       }
-      const local = dailyTotals(data.records);
+      const local = dailyBySubject(data.records);
       const initial = totalInitialMinutes(data.subjects);
-      const sig = `${initial}|${[...local].sort().join(';')}`;
+      const subjects = data.subjects.map((s) => ({ id: s.id, name: s.name, color: s.color, initialMinutes: s.initialMinutes ?? 0 }));
+      const sig = `${JSON.stringify(subjects)}|${[...local].sort().join(';')}`;
       if (sig === lastShareSig.current) return;
+      await syncOwnSubjects(client, userId, subjects);
       const diff = diffDaily(local, await fetchOwnDaily(client, userId));
       await pushDailyDiff(client, userId, diff.upserts, diff.deletes);
       if (own.initialMinutes !== initial) {

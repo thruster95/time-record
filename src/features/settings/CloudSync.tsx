@@ -36,7 +36,7 @@ function ShareSettings() {
     <div className="mt-5 border-t border-line pt-4">
       <h3 className="text-sm font-semibold">공부시간 공유</h3>
       <p className="mt-1 text-xs text-muted">
-        켜면 다른 가입자가 <b>함께</b> 탭에서 내 <b>일별 총 공부시간</b>을 볼 수 있습니다. 항목 이름과 메모는 공유되지 않습니다. 끄면 올려 둔 데이터가 삭제됩니다.
+        켜면 다른 가입자가 <b>함께</b> 탭에서 내 <b>공부 항목 이름과 항목별 일별 공부시간</b>을 볼 수 있습니다. 메모와 개별 기록은 공유되지 않습니다. 끄면 올려 둔 데이터가 삭제됩니다.
       </p>
       <div className="mt-3 flex max-w-sm items-end gap-2">
         <div className="flex-1">
