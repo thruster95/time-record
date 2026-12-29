@@ -122,6 +122,7 @@ export function SharePage() {
             name={member.profile.nickname}
             isMe={member.profile.userId === sync.userId}
             summary={summary}
+            colors={new Map(member.subjects.map((x) => [x.id, x.color]))}
             weekRatio={summary.week / maxWeek}
           />
         ))}
@@ -141,8 +142,8 @@ function Stat({ label, minutes }: { label: string; minutes: number }) {
 }
 
 function MemberCard({
-  rank, name, isMe, summary, weekRatio,
-}: { rank: number; name: string; isMe: boolean; summary: MemberSummary; weekRatio: number }) {
+  rank, name, isMe, summary, colors, weekRatio,
+}: { rank: number; name: string; isMe: boolean; summary: MemberSummary; colors: Map<string, string>; weekRatio: number }) {
   const maxRecent = Math.max(1, ...summary.recent);
   return (
     <Card>
@@ -167,7 +168,13 @@ function MemberCard({
           <span className="tabular font-medium text-fg">{formatDuration(summary.week)}</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${weekRatio * 100}%` }} />
+          <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${weekRatio * 100}%` }}>
+            {summary.week > 0
+              ? summary.parts.filter((p) => p.week > 0).map((p) => (
+                  <div key={p.id} style={{ width: `${(p.week / summary.week) * 100}%`, background: colors.get(p.id) ?? 'var(--accent)' }} />
+                ))
+              : null}
+          </div>
         </div>
       </div>
 
@@ -183,9 +190,21 @@ function MemberCard({
             <div
               key={idx}
               title={formatDuration(m)}
-              className="flex-1 rounded-sm bg-accent"
-              style={{ height: `${m > 0 ? Math.max(12, (m / maxRecent) * 100) : 6}%`, opacity: m > 0 ? 1 : 0.2 }}
-            />
+              className="flex h-full flex-1 flex-col justify-end"
+            >
+              {m > 0 ? (
+                <div
+                  className="flex flex-col-reverse overflow-hidden rounded-sm"
+                  style={{ height: `${Math.max(12, (m / maxRecent) * 100)}%` }}
+                >
+                  {summary.parts.filter((p) => p.recent[idx] > 0).map((p) => (
+                    <div key={p.id} style={{ height: `${(p.recent[idx] / m) * 100}%`, background: colors.get(p.id) ?? 'var(--accent)' }} />
+                  ))}
+                </div>
+              ) : (
+                <div className="h-[6%] rounded-sm bg-accent opacity-20" />
+              )}
+            </div>
           ))}
         </div>
         <p className="mt-1 text-[11px] text-muted">최근 14일</p>

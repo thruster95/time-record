@@ -60,6 +60,8 @@ export interface MemberSummary {
   streak: Streaks;
   /** 오늘 포함 최근 14일(오래된 날 → 오늘) 분 */
   recent: number[];
+  /** 항목별 이번 주·최근 14일 (그래프 색 구분용). 시간이 있는 항목만. */
+  parts: { id: string; week: number; recent: number[] }[];
 }
 
 /** 항목 이름 필터('' = 전체)를 적용해 요약. 같은 이름의 항목은 합친다. */
@@ -79,7 +81,22 @@ export function summarizeDaily(
   const days = [...byDate].filter(([, m]) => m > 0);
   const sum = (from: DateStr, to: DateStr) =>
     days.reduce((a, [d, m]) => (d >= from && d <= to ? a + m : a), 0);
+  const w0 = startOfWeek(today);
+  const w1 = endOfWeek(today);
+  const parts = subjects
+    .filter((s) => ids.has(s.id))
+    .map((s) => {
+      const per = new Map<DateStr, number>();
+      for (const r of rows) if (r.subjectId === s.id) per.set(r.date, (per.get(r.date) ?? 0) + r.minutes);
+      return {
+        id: s.id,
+        week: [...per].reduce((a, [d, m]) => (d >= w0 && d <= w1 ? a + m : a), 0),
+        recent: Array.from({ length: 14 }, (_, i) => per.get(addDays(today, i - 13)) ?? 0),
+      };
+    })
+    .filter((p) => p.week > 0 || p.recent.some((m) => m > 0));
   return {
+    parts,
     today: sum(today, today),
     week: sum(startOfWeek(today), endOfWeek(today)),
     month: sum(startOfMonth(today), endOfMonth(today)),
