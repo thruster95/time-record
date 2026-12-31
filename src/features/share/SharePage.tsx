@@ -3,6 +3,7 @@ import { useSync } from '../../sync/SyncProvider';
 import { getClient } from '../../sync/supabaseClient';
 import { fetchMembers, isMissingShareSetup, type Member } from '../../sync/sharing';
 import { useToday } from '../../hooks/useToday';
+import { addDays, formatKoreanDate } from '../../lib/date';
 import { summarizeDaily, type MemberSummary } from '../../lib/share';
 import { formatDuration } from '../../lib/format';
 import { Card, EmptyState, PageHeader } from '../../components/ui/Card';
@@ -123,6 +124,8 @@ export function SharePage() {
             isMe={member.profile.userId === sync.userId}
             summary={summary}
             colors={new Map(member.subjects.map((x) => [x.id, x.color]))}
+            names={new Map(member.subjects.map((x) => [x.id, x.name]))}
+            today={today}
             weekRatio={summary.week / maxWeek}
           />
         ))}
@@ -142,8 +145,15 @@ function Stat({ label, minutes }: { label: string; minutes: number }) {
 }
 
 function MemberCard({
-  rank, name, isMe, summary, colors, weekRatio,
-}: { rank: number; name: string; isMe: boolean; summary: MemberSummary; colors: Map<string, string>; weekRatio: number }) {
+  rank, name, isMe, summary, colors, names, today, weekRatio,
+}: {
+  rank: number; name: string; isMe: boolean; summary: MemberSummary;
+  colors: Map<string, string>; names: Map<string, string>; today: string; weekRatio: number;
+}) {
+  // 마우스를 올리면 hover, 터치/클릭하면 고정(다시 누르면 해제)
+  const [hover, setHover] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
+  const shown = hover ?? pinned;
   const maxRecent = Math.max(1, ...summary.recent);
   return (
     <Card>
@@ -187,10 +197,15 @@ function MemberCard({
       <div className="mt-4" aria-label="최근 14일">
         <div className="flex h-10 items-end gap-[3px]">
           {summary.recent.map((m, idx) => (
-            <div
+            <button
               key={idx}
-              title={formatDuration(m)}
-              className="flex h-full flex-1 flex-col justify-end"
+              type="button"
+              aria-label={`${formatKoreanDate(addDays(today, idx - 13))} ${formatDuration(m)}`}
+              aria-pressed={pinned === idx}
+              onMouseEnter={() => setHover(idx)}
+              onMouseLeave={() => setHover(null)}
+              onClick={() => setPinned((p) => (p === idx ? null : idx))}
+              className={`flex h-full flex-1 flex-col justify-end rounded-sm ${shown === idx ? 'bg-surface-2' : ''}`}
             >
               {m > 0 ? (
                 <div
@@ -204,10 +219,28 @@ function MemberCard({
               ) : (
                 <div className="h-[6%] rounded-sm bg-accent opacity-20" />
               )}
-            </div>
+            </button>
           ))}
         </div>
-        <p className="mt-1 text-[11px] text-muted">최근 14일</p>
+        <div className="mt-1 min-h-[3.25rem] text-[11px] text-muted" aria-live="polite">
+          {shown === null ? (
+            <p>최근 14일 · 막대를 누르면 항목별 시간이 보입니다</p>
+          ) : (
+            <div>
+              <p className="tabular font-medium text-fg">
+                {formatKoreanDate(addDays(today, shown - 13))} · {formatDuration(summary.recent[shown])}
+              </p>
+              {summary.recent[shown] === 0 && <p>공부 기록 없음</p>}
+              {summary.parts.filter((p) => p.recent[shown] > 0).map((p) => (
+                <p key={p.id} className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors.get(p.id) ?? 'var(--accent)' }} />
+                  <span className="truncate">{names.get(p.id) ?? '항목'}</span>
+                  <span className="tabular ml-auto text-fg">{formatDuration(p.recent[shown])}</span>
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </Card>
   );
